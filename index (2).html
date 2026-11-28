@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell – Stationery Store (Tracking Practice)</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2f6f;--paper:#f5f7fb;--card:#fff;--hi:#ffe45c;--text:#18203a;--muted:#6b7392;--line:#dde2f0}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Space Grotesk',system-ui,sans-serif;background:var(--paper);color:var(--text);line-height:1.5}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+header{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;display:flex;gap:16px;align-items:center;padding:12px 24px}
+.logo{font-weight:700;font-size:1.3rem;background:var(--hi);color:var(--ink);padding:2px 10px;border-radius:4px;transform:rotate(-2deg)}
+#search{flex:1;max-width:360px;padding:8px 12px;border-radius:8px;border:0}
+.cartbtn{margin-left:auto;background:transparent;color:#fff;border:2px solid #fff;border-radius:8px;padding:6px 14px}
+.cartbtn b{background:var(--hi);color:var(--ink);border-radius:99px;padding:0 8px;margin-left:6px}
+.hero{padding:48px 24px;max-width:1100px;margin:auto}
+.hero h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.05;max-width:12em}
+.hero h1 mark{background:var(--hi);padding:0 .15em}
+.hero p{color:var(--muted);margin:12px 0 20px}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:500;transition:transform .12s}
+.btn:hover{transform:translateY(-2px)}
+.btn.alt{background:var(--hi);color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+main{max-width:1100px;margin:auto;padding:0 24px 80px}
+.filters{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:4px 16px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{height:150px;display:grid;place-items:center;font-size:3.6rem;cursor:pointer;transition:transform .2s}
+.card:hover .thumb{transform:scale(1.06)}
+.card .in{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card h3{font-size:1rem;cursor:pointer}
+.price{font-weight:700}
+.card .btn{margin-top:auto}
+.overlay{position:fixed;inset:0;background:rgba(10,15,40,.5);display:none;z-index:30}
+.overlay.open{display:block}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:var(--card);z-index:31;transform:translateX(100%);transition:transform .25s;padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.drawer.open{transform:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.qty button{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,94%);max-height:90vh;overflow:auto;background:var(--card);border-radius:16px;padding:24px;z-index:31;display:none}
+.modal.open{display:block}
+label{display:block;font-size:.85rem;color:var(--muted);margin-top:10px}
+.modal input,.modal select{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+.steps{display:flex;gap:6px;margin-bottom:16px}
+.steps i{flex:1;height:5px;border-radius:9px;background:var(--line)}
+.steps i.on{background:var(--ink)}
+.err{color:#b3261e;font-size:.85rem;min-height:1.2em}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;transition:transform .25s;z-index:50}
+#toast.show{transform:translateX(-50%)}
+footer{background:var(--ink);color:#fff;padding:24px;text-align:center}
+footer input{padding:8px;border-radius:8px;border:0}
+/* event console */
+#dbg{position:fixed;left:12px;bottom:12px;z-index:40;width:min(380px,calc(100% - 24px));background:#0f1530;color:#cfe;border-radius:12px;font:12px/1.4 ui-monospace,monospace;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#dbg header{position:static;background:#1d2f6f;padding:8px 12px;border-radius:12px 12px 0 0;font-size:12px}
+#dbg .log{max-height:240px;overflow:auto;padding:8px}
+#dbg.min .log{display:none}
+#dbg details{border-bottom:1px solid #26305e;padding:3px 0}
+#dbg summary{cursor:pointer;color:#ffe45c}
+#dbg pre{white-space:pre-wrap;color:#9fe}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">Inkwell</span>
+  <input id="search" type="search" placeholder="Search pens, notebooks…" aria-label="Search products">
+  <button class="cartbtn" id="openCart">Cart<b id="count">0</b></button>
+</header>
+
+<section class="hero">
+  <h1>Good tools for <mark>good notes.</mark></h1>
+  <p>A practice store: every click here fires a tracking event you can watch in the console (bottom left).</p>
+  <button class="btn alt" data-promo="hero_banner" id="heroCta">Shop bestsellers</button>
+</section>
+
+<main>
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>
+  <p>Get 10% off your first order</p><br>
+  <form id="news"><input type="email" id="newsEmail" placeholder="you@email.com" required aria-label="Email"> <button class="btn alt">Sign up</button></form>
+</footer>
+
+<div class="overlay" id="overlay"></div>
+
+<aside class="drawer" id="drawer" aria-label="Cart">
+  <div class="row" style="border:0"><h2>Your cart</h2><button class="btn ghost" id="closeCart">Close</button></div>
+  <div id="cartItems"></div>
+  <div class="row"><b>Total</b><b id="total">$0.00</b></div>
+  <button class="btn" id="checkoutBtn">Checkout</button>
+</aside>
+
+<div class="modal" id="pdp" role="dialog" aria-label="Product details"></div>
+<div class="modal" id="checkout" role="dialog" aria-label="Checkout"></div>
+<div id="toast" role="status"></div>
+
+<div id="dbg"><header><b>Event console</b> <button class="chip" id="dbgToggle" style="float:right;padding:0 10px">hide</button></header><div class="log" id="log"></div></div>
+
+<script>
+/* ============ 1. TRACKING LAYER ============ */
+const CURRENCY = 'USD';
+
+// Every event in the store goes through this one function.
+// It only shows the event in the on-page console for now.
+// Add your own tracking code inside the marked block below (GA4, GTM, Meta Pixel, etc.).
+function track(eventName, params = {}) {
+  const payload = { event: eventName, ...params };
+
+  // ===== YOUR TRACKING CODE GOES HERE =====
+  // `eventName` is the event name, `params` holds its data.
+  // =========================================
+
+  logEvent(payload);
+}
+function logEvent(p) {
+  const d = document.createElement('details');
+  d.innerHTML = `<summary>${new Date().toLocaleTimeString()} · ${p.event}</summary><pre></pre>`;
+  d.querySelector('pre').textContent = JSON.stringify(p, null, 2);
+  const log = document.getElementById('log');
+  log.prepend(d);
+}
+document.getElementById('dbgToggle').onclick = e => {
+  const m = document.getElementById('dbg').classList.toggle('min');
+  e.target.textContent = m ? 'show' : 'hide';
+};
+
+/* Product "item" shape used in ecommerce events */
+const toItem = (p, extra = {}) => ({ item_id: p.id, item_name: p.name, item_category: p.cat, price: p.price, quantity: 1, ...extra });
+
+/* ============ 2. DATA ============ */
+const PRODUCTS = [
+  {id:'P001',name:'Fountain Pen',cat:'Pens',price:24,icon:'🖋️',bg:'#dfe7ff',desc:'Smooth steel nib, refillable converter.'},
+  {id:'P002',name:'Gel Pen Set (12)',cat:'Pens',price:12,icon:'🖊️',bg:'#ffeaa7',desc:'Twelve colours, 0.5 mm, quick-dry.'},
+  {id:'P003',name:'Dot-Grid Notebook',cat:'Notebooks',price:16,icon:'📓',bg:'#d6f5e3',desc:'A5, 120 gsm paper, lay-flat binding.'},
+  {id:'P004',name:'Pocket Notebook 3-pack',cat:'Notebooks',price:9,icon:'📒',bg:'#ffd9d9',desc:'Pocket size, pencil friendly.'},
+  {id:'P005',name:'Desk Organiser',cat:'Desk',price:28,icon:'🗄️',bg:'#e8dcff',desc:'Birch wood, five compartments.'},
+  {id:'P006',name:'Sticky Note Cube',cat:'Desk',price:6,icon:'🟨',bg:'#fff3b0',desc:'400 sheets, six colours.'},
+  {id:'P007',name:'Washi Tape Pack',cat:'Desk',price:8,icon:'🎀',bg:'#d9f0ff',desc:'Ten rolls, repositionable.'},
+  {id:'P008',name:'Mechanical Pencil',cat:'Pens',price:11,icon:'✏️',bg:'#e6e6e6',desc:'0.7 mm, metal grip, 2 B leads included.'}
+];
+const byId = id => PRODUCTS.find(p => p.id === id);
+let cart = [];            // [{id, qty}]
+let category = 'All', query = '';
+const $ = s => document.querySelector(s);
+const money = n => '$' + n.toFixed(2);
+
+/* ============ 3. PRODUCT LIST ============ */
+function renderFilters() {
+  const cats = ['All', ...new Set(PRODUCTS.map(p => p.cat))];
+  $('#filters').innerHTML = cats.map(c => `<button class="chip ${c===category?'on':''}" data-cat="${c}">${c}</button>`).join('');
+}
+function visible() {
+  return PRODUCTS.filter(p => (category==='All'||p.cat===category) && p.name.toLowerCase().includes(query.toLowerCase()));
+}
+function renderGrid(fireEvent = true) {
+  const list = visible();
+  $('#grid').innerHTML = list.length ? list.map(p => `
+    <article class="card">
+      <div class="thumb" style="background:${p.bg}" data-view="${p.id}">${p.icon}</div>
+      <div class="in"><h3 data-view="${p.id}">${p.name}</h3><span class="price">${money(p.price)}</span>
+      <button class="btn" data-add="${p.id}">Add to cart</button></div>
+    </article>`).join('') : '<p>No products match. Try another search.</p>';
+  if (fireEvent && list.length) {
+    track('view_item_list', { ecommerce: { item_list_id: category.toLowerCase(), item_list_name: category,
+      items: list.map((p,i) => toItem(p, { index: i, item_list_name: category })) } });
+  }
+}
+$('#filters').onclick = e => {
+  const c = e.target.dataset.cat; if (!c) return;
+  category = c; renderFilters(); renderGrid();
+  track('filter_category', { category: c });
+};
+let st; $('#search').oninput = e => {
+  query = e.target.value; renderGrid(false);
+  clearTimeout(st); st = setTimeout(() => { if (query.trim()) track('search', { search_term: query.trim(), results: visible().length }); }, 700);
+};
+$('#grid').onclick = e => {
+  if (e.target.dataset.add) return addToCart(e.target.dataset.add, 'product_list');
+  const v = e.target.dataset.view; if (!v) return;
+  const p = byId(v);
+  track('select_item', { ecommerce: { item_list_name: category, items: [toItem(p)] } });
+  openPDP(p);
+};
+
+/* ============ 4. PRODUCT DETAIL ============ */
+function openPDP(p) {
+  $('#pdp').innerHTML = `<div style="background:${p.bg};font-size:5rem;text-align:center;border-radius:12px;padding:20px">${p.icon}</div>
+    <h2 style="margin-top:12px">${p.name}</h2><p style="color:var(--muted)">${p.desc}</p><p class="price" style="margin:8px 0">${money(p.price)}</p>
+    <button class="btn" data-padd="${p.id}">Add to cart</button> <button class="btn ghost" id="pdpClose">Close</button>`;
+  show('pdp');
+  track('view_item', { ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } });
+  $('#pdpClose').onclick = closeAll;
+  $('#pdp [data-padd]').onclick = () => { addToCart(p.id, 'product_detail'); closeAll(); };
+}
+
+/* ============ 5. CART ============ */
+function cartItemsGA() { return cart.map(c => toItem(byId(c.id), { quantity: c.qty })); }
+function cartTotal() { return cart.reduce((s,c) => s + byId(c.id).price * c.qty, 0); }
+
+function addToCart(id, source) {
+  const p = byId(id), line = cart.find(c => c.id === id);
+  line ? line.qty++ : cart.push({ id, qty: 1 });
+  renderCart(); toast(`${p.name} added`);
+  track('add_to_cart', { source, ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } });
+}
+function changeQty(id, d) {
+  const line = cart.find(c => c.id === id), p = byId(id);
+  if (d > 0) { line.qty++; track('add_to_cart', { source: 'cart', ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } }); }
+  else { line.qty--; track('remove_from_cart', { ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } });
+         if (line.qty === 0) cart = cart.filter(c => c.id !== id); }
+  renderCart();
+}
+function renderCart() {
+  $('#count').textContent = cart.reduce((s,c) => s + c.qty, 0);
+  $('#total').textContent = money(cartTotal());
+  $('#cartItems').innerHTML = cart.length ? cart.map(c => { const p = byId(c.id);
+    return `<div class="row"><span>${p.icon} ${p.name}<br><small>${money(p.price)}</small></span>
+    <span class="qty"><button data-q="-1" data-id="${c.id}" aria-label="Decrease">−</button> ${c.qty} <button data-q="1" data-id="${c.id}" aria-label="Increase">+</button></span></div>`; }).join('')
+    : '<p style="color:var(--muted)">Your cart is empty.</p>';
+}
+$('#cartItems').onclick = e => { if (e.target.dataset.q) changeQty(e.target.dataset.id, +e.target.dataset.q); };
+$('#openCart').onclick = () => {
+  show('drawer'); renderCart();
+  track('view_cart', { ecommerce: { currency: CURRENCY, value: cartTotal(), items: cartItemsGA() } });
+};
+$('#closeCart').onclick = closeAll;
+
+/* ============ 6. CHECKOUT (3 steps) ============ */
+let order = { ship: {}, pay: '' };
+$('#checkoutBtn').onclick = () => {
+  if (!cart.length) return toast('Add something to your cart first');
+  closeAll(); stepShipping();
+  track('begin_checkout', { ecommerce: { currency: CURRENCY, value: cartTotal(), items: cartItemsGA() } });
+};
+const bar = n => `<div class="steps">${[1,2,3].map(i => `<i class="${i<=n?'on':''}"></i>`).join('')}</div>`;
+
+function stepShipping() {
+  $('#checkout').innerHTML = `${bar(1)}<h2>Shipping</h2>
+    <label>Full name<input id="f_name" autocomplete="name"></label>
+    <label>Email<input id="f_email" type="email" autocomplete="email"></label>
+    <label>Address<input id="f_addr" autocomplete="street-address"></label>
+    <label>Shipping method<select id="f_ship"><option value="Standard">Standard (free, 5 days)</option><option value="Express">Express ($7, 2 days)</option></select></label>
+    <p class="err" id="err"></p>
+    <button class="btn" id="next">Continue to payment</button> <button class="btn ghost" id="cancel">Cancel</button>`;
+  show('checkout');
+  $('#cancel').onclick = () => { track('checkout_abandoned', { step: 'shipping' }); closeAll(); };
+  $('#next').onclick = () => {
+    const n = $('#f_name').value.trim(), em = $('#f_email').value.trim(), a = $('#f_addr').value.trim();
+    if (!n || !/^\S+@\S+\.\S+$/.test(em) || !a) { $('#err').textContent = 'Enter your name, a valid email and your address.'; track('form_error', { step: 'shipping' }); return; }
+    order.ship = { n, em, a, method: $('#f_ship').value };
+    track('add_shipping_info', { ecommerce: { currency: CURRENCY, value: cartTotal(), shipping_tier: order.ship.method, items: cartItemsGA() } });
+    stepPayment();
+  };
+}
+function stepPayment() {
+  $('#checkout').innerHTML = `${bar(2)}<h2>Payment</h2>
+    <label>Method<select id="f_pay"><option>Credit card</option><option>PayPal</option><option>Cash on delivery</option></select></label>
+    <label>Coupon code (try INK10)<input id="f_coupon"></label>
+    <p class="err" id="err"></p>
+    <button class="btn" id="next">Review order</button> <button class="btn ghost" id="back">Back</button>`;
+  $('#back').onclick = stepShipping;
+  $('#next').onclick = () => {
+    order.pay = $('#f_pay').value;
+    const code = $('#f_coupon').value.trim().toUpperCase();
+    order.coupon = code === 'INK10' ? code : '';
+    if (code && !order.coupon) { $('#err').textContent = 'That code is not valid.'; track('coupon_invalid', { coupon: code }); return; }
+    track('add_payment_info', { ecommerce: { currency: CURRENCY, value: cartTotal(), payment_type: order.pay, coupon: order.coupon || undefined, items: cartItemsGA() } });
+    stepReview();
+  };
+}
+function orderTotals() {
+  const sub = cartTotal(), ship = order.ship.method === 'Express' ? 7 : 0, disc = order.coupon ? sub * 0.1 : 0;
+  return { sub, ship, disc, total: sub + ship - disc };
+}
+function stepReview() {
+  const t = orderTotals();
+  $('#checkout').innerHTML = `${bar(3)}<h2>Review &amp; pay</h2>
+    ${cart.map(c => `<div class="row"><span>${byId(c.id).name} × ${c.qty}</span><span>${money(byId(c.id).price*c.qty)}</span></div>`).join('')}
+    <div class="row"><span>Shipping</span><span>${money(t.ship)}</span></div>
+    ${t.disc ? `<div class="row"><span>Coupon ${order.coupon}</span><span>−${money(t.disc)}</span></div>` : ''}
+    <div class="row"><b>Total</b><b>${money(t.total)}</b></div>
+    <p style="margin:10px 0;color:var(--muted)">Demo store: no real payment is taken.</p>
+    <button class="btn alt" id="pay">Place order</button> <button class="btn ghost" id="back">Back</button>`;
+  $('#back').onclick = stepPayment;
+  $('#pay').onclick = () => {
+    const tid = 'T' + Date.now();
+    track('purchase', { ecommerce: { transaction_id: tid, currency: CURRENCY, value: +t.total.toFixed(2), shipping: t.ship,
+      coupon: order.coupon || undefined, items: cartItemsGA() } });
+    $('#checkout').innerHTML = `<h2>Thank you, ${order.ship.n.split(' ')[0]}! 🎉</h2><p style="margin:10px 0">Order <b>${tid}</b> is confirmed. A receipt goes to ${order.ship.em}.</p>
+      <button class="btn" id="done">Keep shopping</button>`;
+    cart = []; order = { ship: {}, pay: '' }; renderCart();
+    $('#done').onclick = closeAll;
+  };
+}
+
+/* ============ 7. OTHER INTERACTIONS ============ */
+$('#heroCta').onclick = () => {
+  track('select_promotion', { promotion_id: 'hero_banner', promotion_name: 'Shop bestsellers', creative_slot: 'hero' });
+  document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
+};
+$('#news').onsubmit = e => {
+  e.preventDefault();
+  track('generate_lead', { method: 'footer_newsletter' }); // never send the raw email to analytics
+  toast('Thanks for signing up!'); e.target.reset();
+};
+// Scroll depth: fires once per threshold
+const seen = new Set();
+addEventListener('scroll', () => {
+  const pct = Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100);
+  [25,50,75,90].forEach(t => { if (pct >= t && !seen.has(t)) { seen.add(t); track('scroll_depth', { percent: t }); } });
+}, { passive: true });
+
+/* ============ 8. UI HELPERS ============ */
+function show(id) { $('#overlay').classList.add('open'); $('#' + id).classList.add('open'); }
+function closeAll() { document.querySelectorAll('.open').forEach(el => el.classList.remove('open')); }
+$('#overlay').onclick = closeAll;
+addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ============ 9. INIT ============ */
+renderFilters(); renderGrid(); renderCart();
+track('page_view', { page_title: document.title, page_location: location.href });
+</script>
+</body>
+</html>
