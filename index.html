@@ -55,14 +55,6 @@ label{display:block;font-size:.85rem;color:var(--muted);margin-top:10px}
 #toast.show{transform:translateX(-50%)}
 footer{background:var(--ink);color:#fff;padding:24px;text-align:center}
 footer input{padding:8px;border-radius:8px;border:0}
-/* event console */
-#dbg{position:fixed;left:12px;bottom:12px;z-index:40;width:min(380px,calc(100% - 24px));background:#0f1530;color:#cfe;border-radius:12px;font:12px/1.4 ui-monospace,monospace;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-#dbg header{position:static;background:#1d2f6f;padding:8px 12px;border-radius:12px 12px 0 0;font-size:12px}
-#dbg .log{max-height:240px;overflow:auto;padding:8px}
-#dbg.min .log{display:none}
-#dbg details{border-bottom:1px solid #26305e;padding:3px 0}
-#dbg summary{cursor:pointer;color:#ffe45c}
-#dbg pre{white-space:pre-wrap;color:#9fe}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-K6Z5ZH27"></script>
@@ -82,7 +74,7 @@ footer input{padding:8px;border-radius:8px;border:0}
 
 <section class="hero">
   <h1>Good tools for <mark>good notes.</mark></h1>
-  <p>A practice store: every click here fires a tracking event you can watch in the console (bottom left).</p>
+  <p>A practice store for learning ecommerce interactions and Google Tag Manager.</p>
   <button class="btn alt" data-promo="hero_banner" id="heroCta">Shop bestsellers</button>
 </section>
 
@@ -109,35 +101,11 @@ footer input{padding:8px;border-radius:8px;border:0}
 <div class="modal" id="checkout" role="dialog" aria-label="Checkout"></div>
 <div id="toast" role="status"></div>
 
-<div id="dbg"><header><b>Event console</b> <button class="chip" id="dbgToggle" style="float:right;padding:0 10px">hide</button></header><div class="log" id="log"></div></div>
 
 <script>
-/* ============ 1. TRACKING LAYER ============ */
+/* ============ 1. TRACKING SETUP ============ */
 const CURRENCY = 'USD';
 
-// Every event in the store goes through this one function.
-// It only shows the event in the on-page console for now.
-// Add your own tracking code inside the marked block below (GA4, GTM, Meta Pixel, etc.).
-function track(eventName, params = {}) {
-  const payload = { event: eventName, ...params };
-
-  // ===== YOUR TRACKING CODE GOES HERE =====
-  // `eventName` is the event name, `params` holds its data.
-  // =========================================
-
-  logEvent(payload);
-}
-function logEvent(p) {
-  const d = document.createElement('details');
-  d.innerHTML = `<summary>${new Date().toLocaleTimeString()} · ${p.event}</summary><pre></pre>`;
-  d.querySelector('pre').textContent = JSON.stringify(p, null, 2);
-  const log = document.getElementById('log');
-  log.prepend(d);
-}
-document.getElementById('dbgToggle').onclick = e => {
-  const m = document.getElementById('dbg').classList.toggle('min');
-  e.target.textContent = m ? 'show' : 'hide';
-};
 
 /* Product "item" shape used in ecommerce events */
 const toItem = (p, extra = {}) => ({ item_id: p.id, item_name: p.name, item_category: p.cat, price: p.price, quantity: 1, ...extra });
@@ -167,7 +135,7 @@ function renderFilters() {
 function visible() {
   return PRODUCTS.filter(p => (category==='All'||p.cat===category) && p.name.toLowerCase().includes(query.toLowerCase()));
 }
-function renderGrid(fireEvent = true) {
+function renderGrid() {
   const list = visible();
   $('#grid').innerHTML = list.length ? list.map(p => `
     <article class="card">
@@ -175,25 +143,31 @@ function renderGrid(fireEvent = true) {
       <div class="in"><h3 data-view="${p.id}">${p.name}</h3><span class="price">${money(p.price)}</span>
       <button class="btn" data-add="${p.id}">Add to cart</button></div>
     </article>`).join('') : '<p>No products match. Try another search.</p>';
-  if (fireEvent && list.length) {
-    track('view_item_list', { ecommerce: { item_list_id: category.toLowerCase(), item_list_name: category,
-      items: list.map((p,i) => toItem(p, { index: i, item_list_name: category })) } });
+  if (list.length) {
+    window.dataLayer.push({
+      event: 'view_item_list',
+      ecommerce: {
+        item_list_id: category.toLowerCase(),
+        item_list_name: category,
+        items: list.map((p, i) => toItem(p, { index: i, item_list_name: category }))
+      }
+    });
   }
 }
 $('#filters').onclick = e => {
   const c = e.target.dataset.cat; if (!c) return;
   category = c; renderFilters(); renderGrid();
-  track('filter_category', { category: c });
+  window.dataLayer.push({ event: 'filter_category', ...{ category: c } });;
 };
 let st; $('#search').oninput = e => {
-  query = e.target.value; renderGrid(false);
-  clearTimeout(st); st = setTimeout(() => { if (query.trim()) track('search', { search_term: query.trim(), results: visible().length }); }, 700);
+  query = e.target.value; renderGrid();
+  clearTimeout(st); st = setTimeout(() => { if (query.trim()) window.dataLayer.push({ event: 'search', ...{ search_term: query.trim(), results: visible().length } });; }, 700);
 };
 $('#grid').onclick = e => {
   if (e.target.dataset.add) return addToCart(e.target.dataset.add, 'product_list');
   const v = e.target.dataset.view; if (!v) return;
   const p = byId(v);
-  track('select_item', { ecommerce: { item_list_name: category, items: [toItem(p)] } });
+  window.dataLayer.push({ event: 'select_item', ...{ ecommerce: { item_list_name: category, items: [toItem(p)] } } });;
   openPDP(p);
 };
 
@@ -203,7 +177,7 @@ function openPDP(p) {
     <h2 style="margin-top:12px">${p.name}</h2><p style="color:var(--muted)">${p.desc}</p><p class="price" style="margin:8px 0">${money(p.price)}</p>
     <button class="btn" data-padd="${p.id}">Add to cart</button> <button class="btn ghost" id="pdpClose">Close</button>`;
   show('pdp');
-  track('view_item', { ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } });
+  window.dataLayer.push({ event: 'view_item', ...{ ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } } });;
   $('#pdpClose').onclick = closeAll;
   $('#pdp [data-padd]').onclick = () => { addToCart(p.id, 'product_detail'); closeAll(); };
 }
@@ -216,12 +190,12 @@ function addToCart(id, source) {
   const p = byId(id), line = cart.find(c => c.id === id);
   line ? line.qty++ : cart.push({ id, qty: 1 });
   renderCart(); toast(`${p.name} added`);
-  track('add_to_cart', { source, ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } });
+  window.dataLayer.push({ event: 'add_to_cart', ...{ source, ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } } });;
 }
 function changeQty(id, d) {
   const line = cart.find(c => c.id === id), p = byId(id);
-  if (d > 0) { line.qty++; track('add_to_cart', { source: 'cart', ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } }); }
-  else { line.qty--; track('remove_from_cart', { ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } });
+  if (d > 0) { line.qty++; window.dataLayer.push({ event: 'add_to_cart', ...{ source: 'cart', ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } } });; }
+  else { line.qty--; window.dataLayer.push({ event: 'remove_from_cart', ...{ ecommerce: { currency: CURRENCY, value: p.price, items: [toItem(p)] } } });;
          if (line.qty === 0) cart = cart.filter(c => c.id !== id); }
   renderCart();
 }
@@ -236,7 +210,7 @@ function renderCart() {
 $('#cartItems').onclick = e => { if (e.target.dataset.q) changeQty(e.target.dataset.id, +e.target.dataset.q); };
 $('#openCart').onclick = () => {
   show('drawer'); renderCart();
-  track('view_cart', { ecommerce: { currency: CURRENCY, value: cartTotal(), items: cartItemsGA() } });
+  window.dataLayer.push({ event: 'view_cart', ...{ ecommerce: { currency: CURRENCY, value: cartTotal(), items: cartItemsGA() } } });;
 };
 $('#closeCart').onclick = closeAll;
 
@@ -245,7 +219,7 @@ let order = { ship: {}, pay: '' };
 $('#checkoutBtn').onclick = () => {
   if (!cart.length) return toast('Add something to your cart first');
   closeAll(); stepShipping();
-  track('begin_checkout', { ecommerce: { currency: CURRENCY, value: cartTotal(), items: cartItemsGA() } });
+  window.dataLayer.push({ event: 'begin_checkout', ...{ ecommerce: { currency: CURRENCY, value: cartTotal(), items: cartItemsGA() } } });;
 };
 const bar = n => `<div class="steps">${[1,2,3].map(i => `<i class="${i<=n?'on':''}"></i>`).join('')}</div>`;
 
@@ -258,12 +232,12 @@ function stepShipping() {
     <p class="err" id="err"></p>
     <button class="btn" id="next">Continue to payment</button> <button class="btn ghost" id="cancel">Cancel</button>`;
   show('checkout');
-  $('#cancel').onclick = () => { track('checkout_abandoned', { step: 'shipping' }); closeAll(); };
+  $('#cancel').onclick = () => { window.dataLayer.push({ event: 'checkout_abandoned', ...{ step: 'shipping' } });; closeAll(); };
   $('#next').onclick = () => {
     const n = $('#f_name').value.trim(), em = $('#f_email').value.trim(), a = $('#f_addr').value.trim();
-    if (!n || !/^\S+@\S+\.\S+$/.test(em) || !a) { $('#err').textContent = 'Enter your name, a valid email and your address.'; track('form_error', { step: 'shipping' }); return; }
+    if (!n || !/^\S+@\S+\.\S+$/.test(em) || !a) { $('#err').textContent = 'Enter your name, a valid email and your address.'; window.dataLayer.push({ event: 'form_error', ...{ step: 'shipping' } });; return; }
     order.ship = { n, em, a, method: $('#f_ship').value };
-    track('add_shipping_info', { ecommerce: { currency: CURRENCY, value: cartTotal(), shipping_tier: order.ship.method, items: cartItemsGA() } });
+    window.dataLayer.push({ event: 'add_shipping_info', ...{ ecommerce: { currency: CURRENCY, value: cartTotal(), shipping_tier: order.ship.method, items: cartItemsGA() } } });;
     stepPayment();
   };
 }
@@ -278,8 +252,8 @@ function stepPayment() {
     order.pay = $('#f_pay').value;
     const code = $('#f_coupon').value.trim().toUpperCase();
     order.coupon = code === 'INK10' ? code : '';
-    if (code && !order.coupon) { $('#err').textContent = 'That code is not valid.'; track('coupon_invalid', { coupon: code }); return; }
-    track('add_payment_info', { ecommerce: { currency: CURRENCY, value: cartTotal(), payment_type: order.pay, coupon: order.coupon || undefined, items: cartItemsGA() } });
+    if (code && !order.coupon) { $('#err').textContent = 'That code is not valid.'; window.dataLayer.push({ event: 'coupon_invalid', ...{ coupon: code } });; return; }
+    window.dataLayer.push({ event: 'add_payment_info', ...{ ecommerce: { currency: CURRENCY, value: cartTotal(), payment_type: order.pay, coupon: order.coupon || undefined, items: cartItemsGA() } } });;
     stepReview();
   };
 }
@@ -299,8 +273,8 @@ function stepReview() {
   $('#back').onclick = stepPayment;
   $('#pay').onclick = () => {
     const tid = 'T' + Date.now();
-    track('purchase', { ecommerce: { transaction_id: tid, currency: CURRENCY, value: +t.total.toFixed(2), shipping: t.ship,
-      coupon: order.coupon || undefined, items: cartItemsGA() } });
+    window.dataLayer.push({ event: 'purchase', ...{ ecommerce: { transaction_id: tid, currency: CURRENCY, value: +t.total.toFixed(2), shipping: t.ship,
+      coupon: order.coupon || undefined, items: cartItemsGA() } } });;
     $('#checkout').innerHTML = `<h2>Thank you, ${order.ship.n.split(' ')[0]}! 🎉</h2><p style="margin:10px 0">Order <b>${tid}</b> is confirmed. A receipt goes to ${order.ship.em}.</p>
       <button class="btn" id="done">Keep shopping</button>`;
     cart = []; order = { ship: {}, pay: '' }; renderCart();
@@ -310,19 +284,19 @@ function stepReview() {
 
 /* ============ 7. OTHER INTERACTIONS ============ */
 $('#heroCta').onclick = () => {
-  track('select_promotion', { promotion_id: 'hero_banner', promotion_name: 'Shop bestsellers', creative_slot: 'hero' });
+  window.dataLayer.push({ event: 'select_promotion', ...{ promotion_id: 'hero_banner', promotion_name: 'Shop bestsellers', creative_slot: 'hero' } });;
   document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
 };
 $('#news').onsubmit = e => {
   e.preventDefault();
-  track('generate_lead', { method: 'footer_newsletter' }); // never send the raw email to analytics
+  window.dataLayer.push({ event: 'generate_lead', ...{ method: 'footer_newsletter' } });; // never send the raw email to analytics
   toast('Thanks for signing up!'); e.target.reset();
 };
 // Scroll depth: fires once per threshold
 const seen = new Set();
 addEventListener('scroll', () => {
   const pct = Math.round((scrollY + innerHeight) / document.documentElement.scrollHeight * 100);
-  [25,50,75,90].forEach(t => { if (pct >= t && !seen.has(t)) { seen.add(t); track('scroll_depth', { percent: t }); } });
+  [25,50,75,90].forEach(t => { if (pct >= t && !seen.has(t)) { seen.add(t); window.dataLayer.push({ event: 'scroll_depth', ...{ percent: t } });; } });
 }, { passive: true });
 
 /* ============ 8. UI HELPERS ============ */
@@ -334,7 +308,7 @@ let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classLis
 
 /* ============ 9. INIT ============ */
 renderFilters(); renderGrid(); renderCart();
-track('page_view', { page_title: document.title, page_location: location.href });
+window.dataLayer.push({ event: 'page_view', ...{ page_title: document.title, page_location: location.href } });;
 </script>
 </body>
 </html>
